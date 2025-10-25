@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Identificador de Espécies Animais</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2f1a 0%, #2d5a2d 100%);
+            color: #f0f0f0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #8bc34a;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #c5e1a5;
+            margin-bottom: 20px;
+        }
+        
+        .animal-icons {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+        }
+        
+        .animal-icon {
+            font-size: 2.5rem;
+            background: rgba(139, 195, 74, 0.2);
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #8bc34a;
+        }
+        
+        .content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .upload-section {
+            flex: 1;
+            min-width: 300px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .results-section {
+            flex: 1;
+            min-width: 300px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+        }
+        
+        h2 {
+            color: #8bc34a;
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+        }
+        
+        .upload-area {
+            border: 3px dashed #8bc34a;
+            border-radius: 15px;
+            padding: 40px 20px;
+            margin: 20px 0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(139, 195, 74, 0.1);
+        }
+        
+        .upload-area:hover {
+            background: rgba(139, 195, 74, 0.2);
+            transform: translateY(-2px);
+        }
+        
+        .upload-area.dragover {
+            background: rgba(139, 195, 74, 0.3);
+            border-color: #c5e1a5;
+        }
+        
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+        
+        .upload-text {
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+        
+        .upload-subtext {
+            font-size: 0.9rem;
+            color: #c5e1a5;
+        }
+        
+        #file-input {
+            display: none;
+        }
+        
+        #image-preview {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            margin: 20px auto;
+            display: none;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            border: 2px solid #8bc34a;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        button {
+            background: #8bc34a;
+            color: #1a2f1a;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 0 #689f38;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        button:hover {
+            background: #9ccc65;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 #689f38;
+        }
+        
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #689f38;
+        }
+        
+        button:disabled {
+            background: #78909c;
+            box-shadow: 0 4px 0 #546e7a;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        #label-container {
+            margin-top: 20px;
+        }
+        
+        .prediction-item {
+            background: rgba(255, 255, 255, 0.1);
+            margin: 12px 0;
+            padding: 15px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+        
+        .prediction-item.high-confidence {
+            background: rgba(139, 195, 74, 0.3);
+            border-left: 5px solid #8bc34a;
+        }
+        
+        .prediction-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        
+        .prediction-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #8bc34a;
+        }
+        
+        .progress-bar {
+            height: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: #8bc34a;
+            border-radius: 5px;
+            transition: width 0.5s ease;
+        }
+        
+        .instructions {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 30px;
+        }
+        
+        .instructions h3 {
+            color: #8bc34a;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ol {
+            margin-left: 20px;
+            line-height: 1.6;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 10px;
+            margin: 15px 0;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+        
+        .status.loading {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+        }
+        
+        .status.ready {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+        }
+        
+        .status.error {
+            background: rgba(244, 67, 54, 0.2);
+            color: #f44336;
+        }
+        
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            color: #c5e1a5;
+            font-size: 0.9rem;
+        }
+        
+        @media (max-width: 768px) {
+            .content {
+                flex-direction: column;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .animal-icons {
+                gap: 15px;
+            }
+            
+            .animal-icon {
+                width: 60px;
+                height: 60px;
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Identificador de Espécies Animais</h1>
+            <p class="subtitle">Faça upload de uma imagem para identificar a espécie animal</p>
+            <div class="animal-icons">
+                <div class="animal-icon">🐾</div>
+                <div class="animal-icon">🦁</div>
+                <div class="animal-icon">🐵</div>
+                <div class="animal-icon">🐦</div>
+            </div>
+        </header>
+        
+        <div class="status loading" id="status">Carregando modelo de IA...</div>
+        
+        <div class="content">
+            <div class="upload-section">
+                <h2>Upload de Imagem</h2>
+                
+                <div class="upload-area" id="upload-area">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">Clique ou arraste uma imagem aqui</div>
+                    <div class="upload-subtext">Formatos: JPG, PNG, GIF (máx. 5MB)</div>
+                </div>
+                
+                <input type="file" id="file-input" accept="image/*">
+                
+                <img id="image-preview" src="#" alt="Pré-visualização da imagem">
+                
+                <div class="controls">
+                    <button id="analyze-btn" onclick="analyzeImage()" disabled>
+                        <span>🔍</span> Analisar Imagem
+                    </button>
+                    <button id="reset-btn" onclick="resetUpload()" disabled>
+                        <span>🔄</span> Nova Imagem
+                    </button>
+                </div>
+            </div>
+            
+            <div class="results-section">
+                <h2>Resultados da Identificação</h2>
+                <div id="label-container"></div>
+            </div>
+        </div>
+        
+        <div class="instructions">
+            <h3>Como usar:</h3>
+            <ol>
+                <li>Clique na área de upload ou arraste uma imagem</li>
+                <li>Selecione uma imagem de um animal</li>
+                <li>Clique em "Analisar Imagem" para identificar a espécie</li>
+                <li>Os resultados aparecerão à direita com as probabilidades</li>
+            </ol>
+        </div>
+        
+        <footer>
+            <p>Desenvolvido com TensorFlow.js e Teachable Machine | Modelo de identificação de espécies animais</p>
+        </footer>
+    </div>
+
+    <script type="text/javascript">
+       
+        const URL = "https://teachablemachine.withgoogle.com/models/3vnEHEhZ_/";
+        
+        let model, labelContainer, maxPredictions;
+        let currentImage = null;
+
+        async function init() {
+            try {
+                const status = document.getElementById('status');
+                status.textContent = "Carregando modelo de IA...";
+                status.className = "status loading";
+                
+                const modelURL = URL + "model.json";
+                const metadataURL = URL + "metadata.json";
+
+                model = await tmImage.load(modelURL, metadataURL);
+                maxPredictions = model.getTotalClasses();
+                               
+                labelContainer = document.getElementById("label-container");
+                for (let i = 0; i < maxPredictions; i++) {
+                    labelContainer.appendChild(document.createElement("div"));
+                }
+                
+                status.textContent = "Modelo carregado! Faça upload de uma imagem.";
+                status.className = "status ready";
+                
+                setupEventListeners();
+                
+            } catch (error) {
+                console.error("Erro ao carregar o modelo:", error);
+                document.getElementById('status').textContent = "Erro ao carregar o modelo. Verifique o console.";
+                document.getElementById('status').className = "status error";
+            }
+        }
+
+   
+        function setupEventListeners() {
+            const fileInput = document.getElementById('file-input');
+            const uploadArea = document.getElementById('upload-area');
+            
+            uploadArea.addEventListener('click', () => {
+                fileInput.click();
+            });
+
+            fileInput.addEventListener('change', handleFileSelect);
+ 
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+            
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+            
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                
+                if (e.dataTransfer.files.length) {
+                    fileInput.files = e.dataTransfer.files;
+                    handleFileSelect({ target: fileInput });
+                }
+            });
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+         
+     
+            if (!file.type.match('image.*')) {
+                alert('Por favor, selecione um arquivo de imagem.');
+                return;
+            }
+            
+           
+            if (file.size > 5 * 1024 * 1024) {
+                alert('A imagem é muito grande. Por favor, selecione uma imagem menor que 5MB.');
+                return;
+            }
+            
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                const preview = document.getElementById('image-preview');
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+                
+                currentImage = preview;
+                
+                
+                document.getElementById('analyze-btn').disabled = false;
+                document.getElementById('reset-btn').disabled = false;
+             
+                document.getElementById('status').textContent = "Imagem carregada! Clique em 'Analisar Imagem'.";
+                document.getElementById('status').className = "status ready";
+                
+               
+                clearResults();
+            };
+            
+            reader.readAsDataURL(file);
+        }
+
+      
+        async function analyzeImage() {
+            if (!model || !currentImage) return;
+            
+            const status = document.getElementById('status');
+            status.textContent = "Analisando imagem...";
+            status.className = "status loading";
+            
+    
+            document.getElementById('analyze-btn').disabled = true;
+            
+            try {
+               
+                await new Promise((resolve) => {
+                    if (currentImage.complete) {
+                        resolve();
+                    } else {
+                        currentImage.onload = resolve;
+                    }
+                });
+                
+                const prediction = await model.predict(currentImage);
+                
+               
+                displayResults(prediction);
+                
+                status.textContent = "Análise concluída!";
+                status.className = "status ready";
+                
+            } catch (error) {
+                console.error("Erro ao analisar a imagem:", error);
+                status.textContent = "Erro ao analisar a imagem. Tente novamente.";
+                status.className = "status error";
+            }
+            
+           
+            document.getElementById('analyze-btn').disabled = false;
+        }
+
+        function displayResults(prediction) {
+          
+            prediction.sort((a, b) => b.probability - a.probability);
+            
+            for (let i = 0; i < maxPredictions; i++) {
+                const probability = prediction[i].probability.toFixed(2);
+                const className = prediction[i].className;
+                
+    
+                const predictionElement = labelContainer.childNodes[i];
+                predictionElement.innerHTML = `
+                    <div class="prediction-item ${probability > 0.7 ? 'high-confidence' : ''}">
+                        <div>
+                            <div class="prediction-name">${className}</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${probability * 100}%"></div>
+                            </div>
+                        </div>
+                        <div class="prediction-value">${(probability * 100).toFixed(1)}%</div>
+                    </div>
+                `;
+            }
+        }
+
+        function clearResults() {
+            for (let i = 0; i < maxPredictions; i++) {
+                const predictionElement = labelContainer.childNodes[i];
+                predictionElement.innerHTML = '';
+            }
+        }
+
+        function resetUpload() {
+            const fileInput = document.getElementById('file-input');
+            const preview = document.getElementById('image-preview');
+            
+            fileInput.value = '';
+            preview.style.display = 'none';
+            currentImage = null;
+            
+         
+            document.getElementById('analyze-btn').disabled = true;
+            document.getElementById('reset-btn').disabled = true;
+            
+           
+            clearResults();
+            
+            
+            document.getElementById('status').textContent = "Faça upload de uma imagem para análise.";
+            document.getElementById('status').className = "status ready";
+        }
+
+  
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
