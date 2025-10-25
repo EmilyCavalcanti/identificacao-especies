@@ -1,0 +1,1 @@
+Projeto Identificador de Espécies Animais , integrado com modelo de IA treinado no Teachable Machine
